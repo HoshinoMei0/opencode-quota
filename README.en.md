@@ -35,7 +35,7 @@ You can also manually add the package name to `~/.config/opencode/cli.json` (or 
 
 ### Option 2: Manually copy into the global plugin directory
 
-The plugin itself is just `tui.tsx` — no npm install / build step and no edits to `opencode.json` are needed.
+The plugin consists of thin entry files (`tui.tsx`, `index.ts`) and modules under `src/` (`core` / `providers` / `tui`); no build step and no edits to `opencode.json` are needed.
 
 #### git clone (easy updates)
 
@@ -79,16 +79,16 @@ ls ~/.config/opencode/plugins/quota/tui.tsx
 
 Type these in the OpenCode input box. Typing `/quota` shows completion hints for `/quota-add`, `/quota-remove`, `/quota-list`, `/quota-refresh`, `/quota-help`, etc. The sidebar panel also shows a command hint at the bottom, and the command palette contains matching entries.
 
-| Command | Shortcut | Description |
-| --- | --- | --- |
-| `/quota` | `/quota-refresh` | Refresh all configured providers now |
-| `/quota add` | `/quota-add` | Open a picker: built-in presets + "Custom provider…" |
-| `/quota add <preset>` | `/quota-add <preset>` | Add a built-in preset directly, e.g. `/quota add deepseek`, `/quota add glm` |
-| `/quota add custom` | `/quota-add custom` | Interactive wizard to add a custom provider (no manual config edit) |
-| `/quota remove` | `/quota-remove` | Pick a configured provider to remove |
-| `/quota remove <index or name>` | `/quota-remove <index or name>` | Remove directly, e.g. `/quota remove 2`, `/quota remove deepseek` |
-| `/quota list` | `/quota-list` | View configured providers and config file path |
-| `/quota help` | `/quota-help` | Show command help |
+| Command                         | Shortcut                        | Description                                                                  |
+| ------------------------------- | ------------------------------- | ---------------------------------------------------------------------------- |
+| `/quota`                        | `/quota-refresh`                | Refresh all configured providers now                                         |
+| `/quota add`                    | `/quota-add`                    | Open a picker: built-in presets + "Custom provider…"                         |
+| `/quota add <preset>`           | `/quota-add <preset>`           | Add a built-in preset directly, e.g. `/quota add deepseek`, `/quota add glm` |
+| `/quota add custom`             | `/quota-add custom`             | Interactive wizard to add a custom provider (no manual config edit)          |
+| `/quota remove`                 | `/quota-remove`                 | Pick a configured provider to remove                                         |
+| `/quota remove <index or name>` | `/quota-remove <index or name>` | Remove directly, e.g. `/quota remove 2`, `/quota remove deepseek`            |
+| `/quota list`                   | `/quota-list`                   | View configured providers and config file path                               |
+| `/quota help`                   | `/quota-help`                   | Show command help                                                            |
 
 > The command palette also has separate entries for adding, removing, listing, refreshing, and help.
 
@@ -97,7 +97,7 @@ Notes:
 - With no config file, no provider is shown automatically; the panel says "未添加服务商，输入 /quota add 添加" and `/quota list` reports that nothing is configured. After adding via `/quota add openkodo` (or any preset / custom), the list is written to `~/.config/opencode/quota.json`, containing only providers you explicitly added.
 - If command behavior looks stale right after replacing plugin files, run `/reload` or restart the TUI to reload the plugin.
 - Adding via `/quota add <preset>` prompts for an API key (you can enter `{env:VAR_NAME}`, or leave empty to fill later; running `/quota add <same preset>` again updates the key). The key is stored only in `~/.config/opencode/quota.json`.
-- The plugin **never scans** `opencode.json`, `auth.json`, other provider configs, or environment variables automatically; it only uses keys you enter/configure in the plugin.
+- Key resolution order: `auth.key` in plugin config → environment variables (`auth.env` and `<PROVIDER>_API_KEY`) → the matching provider key in OpenCode `opencode.json(c)` → OpenCode `auth.json` → an OpenCode provider with the same endpoint host.
 - Add/remove commands rewrite `quota.json` as plain JSON; JSONC comments in the file will not be preserved.
 - After adding or removing, the plugin reloads and refreshes automatically.
 
@@ -113,37 +113,38 @@ The wizard asks for: type (balance only / quota windows), name, URL, API key (en
 
 ### Balance / pay-as-you-go
 
-| preset | Shows | Endpoint | Key | Notes |
-| --- | --- | --- | --- | --- |
-| `openkodo` | 5h / week / month / balance | `api.openkodo.ai/api/plugin/usage` | Enter via `/quota add` | Original OpenKodo endpoint; prompts for key when added |
-| `opencode` | mode / balance | `opencode.ai/console/api/billing/status` | Enter via `/quota add` | OpenCode Zen pay-as-you-go balance (`balanceMicroCents / 1e8`). This is a Console endpoint requiring a Console session/read token and `x-org-id` (workspace ID, prompted when adding). Standard inference-only Zen API keys may get 401/403 — an upstream limitation |
-| `deepseek` | balance | `api.deepseek.com/user/balance` | Enter via `/quota add` | Preset displays CNY `¥`; for USD accounts change `currency` to `$` in config |
-| `moonshot` | balance | `api.moonshot.cn/v1/users/me/balance` | Enter via `/quota add` | Kimi Open Platform (pay-as-you-go), not Kimi Code subscription |
-| `moonshot-intl` | balance | `api.moonshot.ai/v1/users/me/balance` | Enter via `/quota add` | Kimi Open Platform international (USD) |
-| `stepfun` | balance | `api.stepfun.com/v1/accounts` | Enter via `/quota add` | StepFun (CNY) |
-| `stepfun-intl` | balance | `api.stepfun.ai/v1/accounts` | Enter via `/quota add` | StepFun international (USD) |
-| `openrouter` | label / monthly usage / balance | `openrouter.ai/api/v1/key` | Enter via `/quota add` | Works with a normal API key; reflects only this key's own limit |
-| `openrouter-credits` | balance | `openrouter.ai/api/v1/credits` | Enter via `/quota add` | Balance = `total_credits - total_usage`; upstream expects a management key or admin-created key |
-| `siliconflow` | name / balance | `api.siliconflow.cn/v1/user/info` | Enter via `/quota add` | The CN legacy endpoint was officially retired on 2026-08-14 and may not work |
-| `siliconflow-intl` | name / balance | `api.siliconflow.com/v1/user/info` | Enter via `/quota add` | International (USD) |
-| `novita` | balance | `api.novita.ai/openapi/v1/billing/balance/detail` | Enter via `/quota add` | `availableBalance` is in 1/10000 USD; converted automatically |
-| `ppio` | balance | `api.ppio.com/openapi/v1/billing/balance/detail` | Enter via `/quota add` | PPIO; same unit conversion as Novita |
-| `ai302` | balance | `api.302.ai/dashboard/balance` | Enter via `/quota add` | 302.AI requires balance-query permission enabled on the key; 1 PTC = 1 USD |
-| `api2d` | points | `oa.api2d.net/dashboard/billing/credit_grants` | Enter via `/quota add` | Displays `total_available` |
+| preset               | Shows                           | Endpoint                                          | Key                    | Notes                                                                                                                                                                                                                                                                |
+| -------------------- | ------------------------------- | ------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `openkodo`           | 5h / week / month / balance     | `api.openkodo.ai/api/plugin/usage`                | Enter via `/quota add` | Original OpenKodo endpoint; prompts for key when added                                                                                                                                                                                                               |
+| `opencode`           | mode / balance                  | `opencode.ai/console/api/billing/status`          | Enter via `/quota add` | OpenCode Zen pay-as-you-go balance (`balanceMicroCents / 1e8`). This is a Console endpoint requiring a Console session/read token and `x-org-id` (workspace ID, prompted when adding). Standard inference-only Zen API keys may get 401/403 — an upstream limitation |
+| `deepseek`           | balance                         | `api.deepseek.com/user/balance`                   | Enter via `/quota add` | Preset displays CNY `¥`; for USD accounts change `currency` to `$` in config                                                                                                                                                                                         |
+| `moonshot`           | balance                         | `api.moonshot.cn/v1/users/me/balance`             | Enter via `/quota add` | Kimi Open Platform (pay-as-you-go), not Kimi Code subscription                                                                                                                                                                                                       |
+| `moonshot-intl`      | balance                         | `api.moonshot.ai/v1/users/me/balance`             | Enter via `/quota add` | Kimi Open Platform international (USD)                                                                                                                                                                                                                               |
+| `stepfun`            | balance                         | `api.stepfun.com/v1/accounts`                     | Enter via `/quota add` | StepFun (CNY)                                                                                                                                                                                                                                                        |
+| `stepfun-intl`       | balance                         | `api.stepfun.ai/v1/accounts`                      | Enter via `/quota add` | StepFun international (USD)                                                                                                                                                                                                                                          |
+| `openrouter`         | label / monthly usage / balance | `openrouter.ai/api/v1/key`                        | Enter via `/quota add` | Works with a normal API key; reflects only this key's own limit                                                                                                                                                                                                      |
+| `openrouter-credits` | balance                         | `openrouter.ai/api/v1/credits`                    | Enter via `/quota add` | Balance = `total_credits - total_usage`; upstream expects a management key or admin-created key                                                                                                                                                                      |
+| `siliconflow`        | name / balance                  | `api.siliconflow.cn/v1/user/info`                 | Enter via `/quota add` | The CN legacy endpoint was officially retired on 2026-08-14 and may not work                                                                                                                                                                                         |
+| `siliconflow-intl`   | name / balance                  | `api.siliconflow.com/v1/user/info`                | Enter via `/quota add` | International (USD)                                                                                                                                                                                                                                                  |
+| `novita`             | balance                         | `api.novita.ai/openapi/v1/billing/balance/detail` | Enter via `/quota add` | `availableBalance` is in 1/10000 USD; converted automatically                                                                                                                                                                                                        |
+| `ppio`               | balance                         | `api.ppio.com/openapi/v1/billing/balance/detail`  | Enter via `/quota add` | PPIO; same unit conversion as Novita                                                                                                                                                                                                                                 |
+| `ai302`              | balance                         | `api.302.ai/dashboard/balance`                    | Enter via `/quota add` | 302.AI requires balance-query permission enabled on the key; 1 PTC = 1 USD                                                                                                                                                                                           |
+| `api2d`              | points                          | `oa.api2d.net/dashboard/billing/credit_grants`    | Enter via `/quota add` | Displays `total_available`                                                                                                                                                                                                                                           |
 
 ### Subscription plans / quota windows
 
-| preset | Shows | Endpoint | Key | Notes |
-| --- | --- | --- | --- | --- |
-| `opencode-go` | 5h / week / month | `opencode.ai/inference/go/v1/usage` | Enter via `/quota add` | OpenCode Go / Go Plus / Go Teams; use the subscriber's personal API key or service account key; returns used percentages |
-| `glm` | plan level / 5h / week | `open.bigmodel.cn/api/monitor/usage/quota/limit` | Enter via `/quota add` | Zhipu GLM Coding Plan; preset matches `unit=3` (5h) and `unit=6` (weekly), and sends the raw key as `Authorization` |
-| `glm-intl` | plan level / 5h / week | `api.z.ai/api/monitor/usage/quota/limit` | Enter via `/quota add` | Z.ai international |
-| `kimi-code` | 5h / week / month | `api.kimi.com/coding/v1/usages` | Enter via `/quota add` | Requires a Kimi Code `sk-kimi-...` key, not an Open Platform pay-as-you-go key; preset supports both old and new response shapes and includes `User-Agent` |
-| `kimi-code-intl` | 5h / week / month | `api.kimi.ai/coding/v1/usages` | Enter via `/quota add` | Kimi Code international |
-| `minimax` | 5h / week | `api.minimaxi.com/backend/account/token_plan/remains_percent` | Enter via `/quota add` | MiniMax M Plan / Token Plan subscription key; regular pay-as-you-go keys do not work |
-| `minimax-intl` | 5h / week | `api.minimax.io/backend/account/token_plan/remains_percent` | Enter via `/quota add` | MiniMax international |
+| preset           | Shows                  | Endpoint                                                      | Key                    | Notes                                                                                                                                                      |
+| ---------------- | ---------------------- | ------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `opencode-go`    | 5h / week / month      | `opencode.ai/inference/go/v1/usage`                           | Enter via `/quota add` | OpenCode Go / Go Plus / Go Teams; use the subscriber's personal API key or service account key; returns used percentages                                   |
+| `glm`            | plan level / 5h / week | `open.bigmodel.cn/api/monitor/usage/quota/limit`              | Enter via `/quota add` | Zhipu GLM Coding Plan; preset matches `unit=3` (5h) and `unit=6` (weekly), and sends the raw key as `Authorization`                                        |
+| `glm-intl`       | plan level / 5h / week | `api.z.ai/api/monitor/usage/quota/limit`                      | Enter via `/quota add` | Z.ai international                                                                                                                                         |
+| `kimi-code`      | 5h / week / month      | `api.kimi.com/coding/v1/usages`                               | Enter via `/quota add` | Requires a Kimi Code `sk-kimi-...` key, not an Open Platform pay-as-you-go key; preset supports both old and new response shapes and includes `User-Agent` |
+| `kimi-code-intl` | 5h / week / month      | `api.kimi.ai/coding/v1/usages`                                | Enter via `/quota add` | Kimi Code international                                                                                                                                    |
+| `minimax`        | 5h / week              | `api.minimaxi.com/backend/account/token_plan/remains_percent` | Enter via `/quota add` | MiniMax M Plan / Token Plan subscription key; regular pay-as-you-go keys do not work                                                                       |
+| `minimax-intl`   | 5h / week              | `api.minimax.io/backend/account/token_plan/remains_percent`   | Enter via `/quota add` | MiniMax international                                                                                                                                      |
 
 > Notes:
+>
 > - The documented OpenCode Go usage endpoint is `https://opencode.ai/inference/go/v1/usage` (older builds also use the alias `/zen/go/v1/usage`; if you get a 404, change `url` to that).
 > - OpenCode Zen balance is not exposed to standard inference-only API keys upstream; the preset uses Console `billing/status` and asks for a Console session/read token and `x-org-id` (workspace ID) when adding. For Go subscriptions only, use the `opencode-go` preset.
 > - The quota endpoints for `GLM Coding Plan`, `Kimi Code`, and `MiniMax M Plan` are not fully versioned public APIs and fields may change; the panel only shows windows actually returned by the API, hiding missing ones (e.g. new Kimi plans have no weekly quota, MiniMax Scale has no 5h window). If fields change, edit the `fields` mapping in `quota.json`.
@@ -189,9 +190,9 @@ Files support JSONC (comments, trailing commas). **When no config file exists, n
       "title": "My Relay",
       "url": "https://example.com/api/usage",
       "auth": { "type": "bearer", "key": "{env:RELAY_API_KEY}" },
-      "fields": { "balance": "data.balance" }
-    }
-  ]
+      "fields": { "balance": "data.balance" },
+    },
+  ],
 }
 ```
 
@@ -206,23 +207,23 @@ The older single-provider format (top-level `preset` / `title` / `url` / `fields
   "method": "GET",
   "headers": { "X-Custom": "value" },
   "auth": {
-    "type": "bearer",             // bearer | header | query | none
-    "name": "Authorization",      // header/query name, optional
-    "value": "Bearer {key}",      // optional template; {key} is replaced with the real key
-    "key": "{env:MYPROVIDER_API_KEY}" // literal key, or your own {env:VAR_NAME}
+    "type": "bearer", // bearer | header | query | none
+    "name": "Authorization", // header/query name, optional
+    "value": "Bearer {key}", // optional template; {key} is replaced with the real key
+    "key": "{env:MYPROVIDER_API_KEY}", // literal key, or your own {env:VAR_NAME}
   },
   "fields": {
     "plan": "data.plan",
-    "used5h": "data.used_5h_pct",                              // used percent 0-100
+    "used5h": "data.used_5h_pct", // used percent 0-100
     "used7d": { "used": "data.cost_7d", "limit": "data.limit_7d" },
     "usedMonth": { "remaining": "data.left", "total": "data.total" },
     "resets5h": "data.resets_5h_at",
     "resets7d": "data.resets_7d_at",
     "periodEnd": "data.period_end",
-    "balance": "data.balance"
+    "balance": "data.balance",
   },
-  "balanceScale": 1,   // displayed amount = raw value / balanceScale; use 1000000 for micro units
-  "currency": "$"      // amount prefix
+  "balanceScale": 1, // displayed amount = raw value / balanceScale; use 1000000 for micro units
+  "currency": "$", // amount prefix
 }
 ```
 
@@ -238,9 +239,22 @@ Field mapping capabilities:
 - **Text fields** (`plan` / reset times): paths, `find` rules, or arrays that pick the first available value. Reset times accept ISO strings, second, or millisecond timestamps.
 - **Balance**: paths, `find` rules, or `{ "subtract": "data.total_credits", "minus": "data.total_usage" }` to compute a difference.
 - **Missing values are hidden**: plans without 5h/week limits or pay-as-you-go accounts with only balance won't show empty placeholder rows.
-- **Headers** support `{key}` and explicitly written `{env:VAR_NAME}` placeholders; presets no longer bind any environment variables, and missing headers are prompted when using `/quota add`.
-- **Key source**: only `auth.key` from the plugin config (a literal key or your own explicit `{env:VAR_NAME}`). The plugin never reads keys from `opencode.json`, `auth.json`, or other providers.
+- **Headers** support `{key}` and `{env:VAR_NAME}`; missing preset headers are prompted when using `/quota add`.
+- **Key source**: plugin config/environment first, then matching or same-host provider keys from OpenCode `opencode.json(c)` and `auth.json`.
 - Changes to `quota.json` take effect on the next automatic or manual refresh; no restart needed.
+
+## Custom provider modules and SDK
+
+Every built-in provider is an independent module under `src/providers/`, registered into `ProviderRegistry` through `defineProvider`; providers can be registered, unloaded, and reloaded independently. Custom modules can be listed in `quota.json`:
+
+```jsonc
+{
+  "modules": ["./my-providers/demo.ts"],
+  "sources": [{ "preset": "demo" }],
+}
+```
+
+Removing an entry from `modules` unloads its providers on the next refresh. See [docs/providers.md](./docs/providers.md) for the full interface; `defineProvider` and field helpers are also exported from `opencode-quota/provider-sdk`.
 
 ## Plan differences and pay-as-you-go accounts
 
@@ -261,26 +275,28 @@ Field mapping capabilities:
 
 ```
 opencode-quota/
-├── package.json         # OpenCode native plugin package entry (for opencode plugin add)
-├── index.ts             # empty server part
-├── tui.tsx              # plugin implementation (TUI part)
-├── README.md            # 中文 README
-├── README.en.md         # English README
-├── README.ja.md         # 日本語 README
-├── LICENSE
-└── examples/
-    ├── openkodo.json
-    ├── deepseek.json
-    ├── openrouter.json
-    ├── moonshot.json
-    ├── siliconflow.json
-    ├── balance-only.json
-    ├── opencode.json
-    ├── opencode-go.json
-    ├── glm.json
-    ├── kimi-code.json
-    ├── minimax.json
-    └── multiple.json
+├── package.json
+├── index.ts / tui.tsx   # thin server / TUI entries
+├── src/
+│   ├── core/            # config, fields, auth, OpenCode context, HTTP, i18n, registry
+│   ├── providers/       # one module per provider + index.ts
+│   ├── tui/             # controller, components, plugin entry
+│   ├── provider-sdk.ts  # provider extension API
+│   └── server.ts
+├── docs/providers.md    # provider API documentation
+├── tests/               # vitest unit/integration tests and benchmarks
+├── examples/            # config examples
+├── README*.md
+└── LICENSE
+```
+
+## Development
+
+```bash
+bun install
+bun run check   # tsc --noEmit + eslint . + vitest run
+bun run bench   # vitest bench
+bun run format  # prettier --write .
 ```
 
 ## Uninstall

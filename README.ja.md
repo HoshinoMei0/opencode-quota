@@ -35,7 +35,7 @@ opencode plugin remove opencode-quota
 
 ### 方法 2：グローバルプラグインディレクトリへ手動配置
 
-プラグイン本体は `tui.tsx` のみで、npm install / ビルドは不要、`opencode.json` の変更も不要です。
+プラグインは薄いエントリ（`tui.tsx` / `index.ts`）と `src/` 配下のモジュール（`core` / `providers` / `tui`）で構成されます。ビルド不要で、`opencode.json` の変更も不要です。
 
 #### git clone（更新が楽）
 
@@ -79,16 +79,16 @@ ls ~/.config/opencode/plugins/quota/tui.tsx
 
 OpenCode の入力欄で入力します。`/quota` と入力すると補完候補に `/quota-add`、`/quota-remove`、`/quota-list`、`/quota-refresh`、`/quota-help` などが表示されます。サイドバーパネル下部にもコマンドのヒントがあり、コマンドパレットにも対応する項目があります。
 
-| コマンド | ショートカット | 説明 |
-| --- | --- | --- |
-| `/quota` | `/quota-refresh` | 設定済みの全プロバイダーを今すぐ更新 |
-| `/quota add` | `/quota-add` | 選択ダイアログを開く：内蔵プロバイダー + 「カスタムプロバイダー…」 |
-| `/quota add <preset>` | `/quota-add <preset>` | 内蔵 preset を直接追加。例：`/quota add deepseek`、`/quota add glm` |
-| `/quota add custom` | `/quota-add custom` | 対話形式でカスタムプロバイダーを追加（設定編集不要） |
-| `/quota remove` | `/quota-remove` | 設定済みプロバイダーを選択して削除 |
-| `/quota remove <番号または名前>` | `/quota-remove <番号または名前>` | 直接削除。例：`/quota remove 2`、`/quota remove deepseek` |
-| `/quota list` | `/quota-list` | 設定済みプロバイダーと設定ファイルのパスを表示 |
-| `/quota help` | `/quota-help` | コマンドヘルプを表示 |
+| コマンド                         | ショートカット                   | 説明                                                                |
+| -------------------------------- | -------------------------------- | ------------------------------------------------------------------- |
+| `/quota`                         | `/quota-refresh`                 | 設定済みの全プロバイダーを今すぐ更新                                |
+| `/quota add`                     | `/quota-add`                     | 選択ダイアログを開く：内蔵プロバイダー + 「カスタムプロバイダー…」  |
+| `/quota add <preset>`            | `/quota-add <preset>`            | 内蔵 preset を直接追加。例：`/quota add deepseek`、`/quota add glm` |
+| `/quota add custom`              | `/quota-add custom`              | 対話形式でカスタムプロバイダーを追加（設定編集不要）                |
+| `/quota remove`                  | `/quota-remove`                  | 設定済みプロバイダーを選択して削除                                  |
+| `/quota remove <番号または名前>` | `/quota-remove <番号または名前>` | 直接削除。例：`/quota remove 2`、`/quota remove deepseek`           |
+| `/quota list`                    | `/quota-list`                    | 設定済みプロバイダーと設定ファイルのパスを表示                      |
+| `/quota help`                    | `/quota-help`                    | コマンドヘルプを表示                                                |
 
 > コマンドパレットには「プロバイダー追加」「プロバイダー削除」「一覧表示」「更新」「ヘルプ」などの個別項目もあります。
 
@@ -97,7 +97,7 @@ OpenCode の入力欄で入力します。`/quota` と入力すると補完候�
 - 設定ファイルがない場合、プロバイダーは自動表示されません。パネルには「未添加服务商，输入 /quota add 添加」と表示され、`/quota list` も未設定と表示します。`/quota add openkodo`（または他の preset / custom）で追加すると、`~/.config/opencode/quota.json` に書き込まれ、明示的に追加したプロバイダーのみが含まれます。
 - プラグインファイルを置き換えた直後に挙動がおかしい場合は、OpenCode で `/reload` を実行するか TUI を再起動してください。
 - `/quota add <preset>` で追加すると API Key の入力ダイアログが出ます（`{env:変数名}` も入力可能、空欄なら後で設定可。同じ preset をもう一度 `/quota add` すると Key を更新できます）。キーは `~/.config/opencode/quota.json` にのみ保存されます。
-- プラグインは `opencode.json`、`auth.json`、他の provider 設定、環境変数を**自動では読み込みません**。プラグイン内で入力 / 設定したキーのみを使います。
+- Key の解決順：プラグイン設定の `auth.key` → 環境変数（provider の `auth.env` と `<PROVIDER>_API_KEY`）→ OpenCode `opencode.json(c)` の対応 provider key → OpenCode `auth.json` → 同じホストの OpenCode provider key。
 - 追加 / 削除コマンドは `quota.json` を通常の JSON として書き直します。JSONC のコメントは失われます。
 - 追加 / 削除後は自動的にリロードして更新します。
 
@@ -113,37 +113,38 @@ OpenCode の入力欄で入力します。`/quota` と入力すると補完候�
 
 ### 残高 / 従量課金
 
-| preset | 表示内容 | エンドポイント | キー | 備考 |
-| --- | --- | --- | --- | --- |
-| `openkodo` | 5h / 週 / 月 / 残高 | `api.openkodo.ai/api/plugin/usage` | `/quota add` で入力 | 元の OpenKodo エンドポイント。追加時に Key 入力あり |
-| `opencode` | モード / 残高 | `opencode.ai/console/api/billing/status` | `/quota add` で入力 | OpenCode Zen の従量残高（`balanceMicroCents / 1e8`）。Console のセッション / 読み取りトークンと `x-org-id`（ワークスペース ID、追加時に入力）が必要。通常の推論専用 Zen API Key では 401/403 になる場合があります（上流側の制限） |
-| `deepseek` | 残高 | `api.deepseek.com/user/balance` | `/quota add` で入力 | preset は人民元 `¥` 表示。USD アカウントは設定の `currency` を `$` に変更 |
-| `moonshot` | 残高 | `api.moonshot.cn/v1/users/me/balance` | `/quota add` で入力 | Kimi オープンプラットフォーム（従量課金）。Kimi Code サブスクではありません |
-| `moonshot-intl` | 残高 | `api.moonshot.ai/v1/users/me/balance` | `/quota add` で入力 | Kimi オープンプラットフォーム国際版（USD） |
-| `stepfun` | 残高 | `api.stepfun.com/v1/accounts` | `/quota add` で入力 | StepFun 階躍星辰（CNY） |
-| `stepfun-intl` | 残高 | `api.stepfun.ai/v1/accounts` | `/quota add` で入力 | StepFun 国際版（USD） |
-| `openrouter` | ラベル / 月使用量 / 残高 | `openrouter.ai/api/v1/key` | `/quota add` で入力 | 通常の API Key で利用可。その Key 自身の上限のみ反映 |
-| `openrouter-credits` | 残高 | `openrouter.ai/api/v1/credits` | `/quota add` で入力 | 残高 = `total_credits - total_usage`。上流は management key または管理者作成の Key を要求 |
-| `siliconflow` | 名前 / 残高 | `api.siliconflow.cn/v1/user/info` | `/quota add` で入力 | 中国国内版の旧エンドポイントは 2026-08-14 に公式停止済みのため使えない場合があります |
-| `siliconflow-intl` | 名前 / 残高 | `api.siliconflow.com/v1/user/info` | `/quota add` で入力 | 国際版（USD） |
-| `novita` | 残高 | `api.novita.ai/openapi/v1/billing/balance/detail` | `/quota add` で入力 | `availableBalance` は 1/10000 USD 単位、自動換算 |
-| `ppio` | 残高 | `api.ppio.com/openapi/v1/billing/balance/detail` | `/quota add` で入力 | PPIO 派欧云、単位換算は Novita と同じ |
-| `ai302` | 残高 | `api.302.ai/dashboard/balance` | `/quota add` で入力 | 302.AI は Key に残高照会権限を付与する必要あり。1 PTC = 1 USD |
-| `api2d` | ポイント | `oa.api2d.net/dashboard/billing/credit_grants` | `/quota add` で入力 | `total_available` を表示 |
+| preset               | 表示内容                 | エンドポイント                                    | キー                | 備考                                                                                                                                                                                                                              |
+| -------------------- | ------------------------ | ------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `openkodo`           | 5h / 週 / 月 / 残高      | `api.openkodo.ai/api/plugin/usage`                | `/quota add` で入力 | 元の OpenKodo エンドポイント。追加時に Key 入力あり                                                                                                                                                                               |
+| `opencode`           | モード / 残高            | `opencode.ai/console/api/billing/status`          | `/quota add` で入力 | OpenCode Zen の従量残高（`balanceMicroCents / 1e8`）。Console のセッション / 読み取りトークンと `x-org-id`（ワークスペース ID、追加時に入力）が必要。通常の推論専用 Zen API Key では 401/403 になる場合があります（上流側の制限） |
+| `deepseek`           | 残高                     | `api.deepseek.com/user/balance`                   | `/quota add` で入力 | preset は人民元 `¥` 表示。USD アカウントは設定の `currency` を `$` に変更                                                                                                                                                         |
+| `moonshot`           | 残高                     | `api.moonshot.cn/v1/users/me/balance`             | `/quota add` で入力 | Kimi オープンプラットフォーム（従量課金）。Kimi Code サブスクではありません                                                                                                                                                       |
+| `moonshot-intl`      | 残高                     | `api.moonshot.ai/v1/users/me/balance`             | `/quota add` で入力 | Kimi オープンプラットフォーム国際版（USD）                                                                                                                                                                                        |
+| `stepfun`            | 残高                     | `api.stepfun.com/v1/accounts`                     | `/quota add` で入力 | StepFun 階躍星辰（CNY）                                                                                                                                                                                                           |
+| `stepfun-intl`       | 残高                     | `api.stepfun.ai/v1/accounts`                      | `/quota add` で入力 | StepFun 国際版（USD）                                                                                                                                                                                                             |
+| `openrouter`         | ラベル / 月使用量 / 残高 | `openrouter.ai/api/v1/key`                        | `/quota add` で入力 | 通常の API Key で利用可。その Key 自身の上限のみ反映                                                                                                                                                                              |
+| `openrouter-credits` | 残高                     | `openrouter.ai/api/v1/credits`                    | `/quota add` で入力 | 残高 = `total_credits - total_usage`。上流は management key または管理者作成の Key を要求                                                                                                                                         |
+| `siliconflow`        | 名前 / 残高              | `api.siliconflow.cn/v1/user/info`                 | `/quota add` で入力 | 中国国内版の旧エンドポイントは 2026-08-14 に公式停止済みのため使えない場合があります                                                                                                                                              |
+| `siliconflow-intl`   | 名前 / 残高              | `api.siliconflow.com/v1/user/info`                | `/quota add` で入力 | 国際版（USD）                                                                                                                                                                                                                     |
+| `novita`             | 残高                     | `api.novita.ai/openapi/v1/billing/balance/detail` | `/quota add` で入力 | `availableBalance` は 1/10000 USD 単位、自動換算                                                                                                                                                                                  |
+| `ppio`               | 残高                     | `api.ppio.com/openapi/v1/billing/balance/detail`  | `/quota add` で入力 | PPIO 派欧云、単位換算は Novita と同じ                                                                                                                                                                                             |
+| `ai302`              | 残高                     | `api.302.ai/dashboard/balance`                    | `/quota add` で入力 | 302.AI は Key に残高照会権限を付与する必要あり。1 PTC = 1 USD                                                                                                                                                                     |
+| `api2d`              | ポイント                 | `oa.api2d.net/dashboard/billing/credit_grants`    | `/quota add` で入力 | `total_available` を表示                                                                                                                                                                                                          |
 
 ### サブスクリプション / クォータウィンドウ
 
-| preset | 表示内容 | エンドポイント | キー | 備考 |
-| --- | --- | --- | --- | --- |
-| `opencode-go` | 5h / 週 / 月 | `opencode.ai/inference/go/v1/usage` | `/quota add` で入力 | OpenCode Go / Go Plus / Go Teams。契約者の personal API key または service account key を使用、使用済み％を返す |
-| `glm` | プラン等級 / 5h / 週 | `open.bigmodel.cn/api/monitor/usage/quota/limit` | `/quota add` で入力 | Zhipu GLM Coding Plan。`unit=3`（5h）と `unit=6`（週）で照合し、生の Key を `Authorization` に設定 |
-| `glm-intl` | プラン等級 / 5h / 週 | `api.z.ai/api/monitor/usage/quota/limit` | `/quota add` で入力 | Z.ai 国際版 |
-| `kimi-code` | 5h / 週 / 月 | `api.kimi.com/coding/v1/usages` | `/quota add` で入力 | Kimi Code の `sk-kimi-...` Key が必要（オープンプラットフォームの従量 Key ではない）。新旧形式に対応し、`User-Agent` を自動付与 |
-| `kimi-code-intl` | 5h / 週 / 月 | `api.kimi.ai/coding/v1/usages` | `/quota add` で入力 | Kimi Code 国際版 |
-| `minimax` | 5h / 週 | `api.minimaxi.com/backend/account/token_plan/remains_percent` | `/quota add` で入力 | MiniMax M Plan / Token Plan サブスク Key。通常の従量課金 Key は不可 |
-| `minimax-intl` | 5h / 週 | `api.minimax.io/backend/account/token_plan/remains_percent` | `/quota add` で入力 | MiniMax 国際版 |
+| preset           | 表示内容             | エンドポイント                                                | キー                | 備考                                                                                                                            |
+| ---------------- | -------------------- | ------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `opencode-go`    | 5h / 週 / 月         | `opencode.ai/inference/go/v1/usage`                           | `/quota add` で入力 | OpenCode Go / Go Plus / Go Teams。契約者の personal API key または service account key を使用、使用済み％を返す                 |
+| `glm`            | プラン等級 / 5h / 週 | `open.bigmodel.cn/api/monitor/usage/quota/limit`              | `/quota add` で入力 | Zhipu GLM Coding Plan。`unit=3`（5h）と `unit=6`（週）で照合し、生の Key を `Authorization` に設定                              |
+| `glm-intl`       | プラン等級 / 5h / 週 | `api.z.ai/api/monitor/usage/quota/limit`                      | `/quota add` で入力 | Z.ai 国際版                                                                                                                     |
+| `kimi-code`      | 5h / 週 / 月         | `api.kimi.com/coding/v1/usages`                               | `/quota add` で入力 | Kimi Code の `sk-kimi-...` Key が必要（オープンプラットフォームの従量 Key ではない）。新旧形式に対応し、`User-Agent` を自動付与 |
+| `kimi-code-intl` | 5h / 週 / 月         | `api.kimi.ai/coding/v1/usages`                                | `/quota add` で入力 | Kimi Code 国際版                                                                                                                |
+| `minimax`        | 5h / 週              | `api.minimaxi.com/backend/account/token_plan/remains_percent` | `/quota add` で入力 | MiniMax M Plan / Token Plan サブスク Key。通常の従量課金 Key は不可                                                             |
+| `minimax-intl`   | 5h / 週              | `api.minimax.io/backend/account/token_plan/remains_percent`   | `/quota add` で入力 | MiniMax 国際版                                                                                                                  |
 
 > 注意：
+>
 > - OpenCode Go の公式ドキュメントの使用量エンドポイントは `https://opencode.ai/inference/go/v1/usage` です（古いバージョンでは `/zen/go/v1/usage` エイリアスも使用。404 の場合は `url` をそちらに変更）。
 > - OpenCode Zen の残高は通常の推論専用 API Key 向けの公開エンドポイントが上流にありません。preset は Console の `billing/status` を使い、追加時に Console のセッション / 読み取りトークンと `x-org-id`（ワークスペース ID）を尋ねます。Go サブスクのみの場合は `opencode-go` preset を使ってください。
 > - `GLM Coding Plan`、`Kimi Code`、`MiniMax M Plan` のクォータ API は完全にバージョン化された公開 API ではなく、フィールドが変わる可能性があります。パネルは API が実際に返したウィンドウのみ表示し、欠けているもの（新 Kimi プランの週クォータなし、MiniMax Scale の 5h なしなど）は自動非表示になります。変わった場合は `quota.json` の `fields` を編集してください。
@@ -189,9 +190,9 @@ JSONC（コメント、末尾カンマ）に対応。**設定ファイルがな�
       "title": "My Relay",
       "url": "https://example.com/api/usage",
       "auth": { "type": "bearer", "key": "{env:RELAY_API_KEY}" },
-      "fields": { "balance": "data.balance" }
-    }
-  ]
+      "fields": { "balance": "data.balance" },
+    },
+  ],
 }
 ```
 
@@ -206,23 +207,23 @@ JSONC（コメント、末尾カンマ）に対応。**設定ファイルがな�
   "method": "GET",
   "headers": { "X-Custom": "value" },
   "auth": {
-    "type": "bearer",             // bearer | header | query | none
-    "name": "Authorization",      // header/query 名、任意
-    "value": "Bearer {key}",      // 任意のテンプレート。{key} は実際のキーに置換
-    "key": "{env:MYPROVIDER_API_KEY}" // 直接 Key を書くか、{env:変数名} を記述
+    "type": "bearer", // bearer | header | query | none
+    "name": "Authorization", // header/query 名、任意
+    "value": "Bearer {key}", // 任意のテンプレート。{key} は実際のキーに置換
+    "key": "{env:MYPROVIDER_API_KEY}", // 直接 Key を書くか、{env:変数名} を記述
   },
   "fields": {
     "plan": "data.plan",
-    "used5h": "data.used_5h_pct",                              // 使用済み％ 0-100
+    "used5h": "data.used_5h_pct", // 使用済み％ 0-100
     "used7d": { "used": "data.cost_7d", "limit": "data.limit_7d" },
     "usedMonth": { "remaining": "data.left", "total": "data.total" },
     "resets5h": "data.resets_5h_at",
     "resets7d": "data.resets_7d_at",
     "periodEnd": "data.period_end",
-    "balance": "data.balance"
+    "balance": "data.balance",
   },
-  "balanceScale": 1,   // 表示額 = 元の値 / balanceScale；マイクロ単位は 1000000
-  "currency": "$"      // 金額プレフィックス
+  "balanceScale": 1, // 表示額 = 元の値 / balanceScale；マイクロ単位は 1000000
+  "currency": "$", // 金額プレフィックス
 }
 ```
 
@@ -238,9 +239,22 @@ JSONC（コメント、末尾カンマ）に対応。**設定ファイルがな�
 - **テキストフィールド**（`plan` / リセット時刻）：パス、`find` ルール、または最初に値があるものを選ぶ配列。時刻は ISO 文字列、秒、ミリ秒タイムスタンプに対応。
 - **残高**：パス、`find` ルール、または `{ "subtract": "data.total_credits", "minus": "data.total_usage" }` で差額を計算。
 - **値がないフィールドは非表示**：5h / 週上限のないプランや残高のみの従量課金アカウントで空の行は出ません。
-- **リクエストヘッダー**は `{key}` と明示的な `{env:変数名}` に対応。preset は環境変数に自動バインドされず、不足ヘッダーは `/quota add` 時に入力ダイアログが出ます。
-- **キー取得元**：プラグイン設定の `auth.key` のみ（直接入力した Key または自分で書いた `{env:変数名}`）。`opencode.json`、`auth.json`、他の provider の Key は読み込みません。
+- **リクエストヘッダー**は `{key}` と `{env:変数名}` に対応。不足ヘッダーは `/quota add` 時に入力ダイアログが出ます。
+- **キー取得元**：プラグイン設定 / 環境変数を優先し、次に OpenCode の `opencode.json(c)` と `auth.json` から対応または同一ホストの provider Key を読み込みます。
 - `quota.json` を編集すると次の自動 / 手動更新で反映されます（再起動不要）。
+
+## カスタムプロバイダーモジュールと SDK
+
+各内蔵プロバイダーは `src/providers/` 配下の独立モジュールで、`defineProvider` を通じて `ProviderRegistry` に登録されます。個別に登録・アンロード・再読み込みできます。カスタムモジュールは `quota.json` の `modules` に指定できます：
+
+```jsonc
+{
+  "modules": ["./my-providers/demo.ts"],
+  "sources": [{ "preset": "demo" }],
+}
+```
+
+`modules` から削除すると次回更新時にアンロードされます。詳細は [docs/providers.md](./docs/providers.md)、`opencode-quota/provider-sdk` から `defineProvider` とフィールド解析ヘルパーをインポートできます。
 
 ## プランの違いと従量課金アカウント
 
@@ -261,26 +275,28 @@ JSONC（コメント、末尾カンマ）に対応。**設定ファイルがな�
 
 ```
 opencode-quota/
-├── package.json         # OpenCode 標準プラグインパッケージ入口（opencode plugin add 用）
-├── index.ts             # 空の server part
-├── tui.tsx              # プラグイン本体（TUI 部分）
-├── README.md            # 中国語 README
-├── README.en.md         # 英語 README
-├── README.ja.md         # 日本語 README
-├── LICENSE
-└── examples/
-    ├── openkodo.json
-    ├── deepseek.json
-    ├── openrouter.json
-    ├── moonshot.json
-    ├── siliconflow.json
-    ├── balance-only.json
-    ├── opencode.json
-    ├── opencode-go.json
-    ├── glm.json
-    ├── kimi-code.json
-    ├── minimax.json
-    └── multiple.json
+├── package.json
+├── index.ts / tui.tsx   # 薄い server / TUI エントリ
+├── src/
+│   ├── core/            # 設定、フィールド、認証、OpenCode コンテキスト、HTTP、i18n、レジストリ
+│   ├── providers/       # プロバイダーごとの独立モジュール + index.ts
+│   ├── tui/             # コントローラー、コンポーネント、プラグイン入口
+│   ├── provider-sdk.ts  # プロバイダー拡張 API
+│   └── server.ts
+├── docs/providers.md    # プロバイダー API ドキュメント
+├── tests/               # vitest ユニット/統合テストとベンチマーク
+├── examples/            # 設定例
+├── README*.md
+└── LICENSE
+```
+
+## 開発
+
+```bash
+bun install
+bun run check   # tsc --noEmit + eslint . + vitest run
+bun run bench   # vitest bench
+bun run format  # prettier --write .
 ```
 
 ## アンインストール

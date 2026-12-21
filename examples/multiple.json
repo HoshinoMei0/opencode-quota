@@ -1,7 +1,3 @@
 {
-  "sources": [
-    { "preset": "deepseek" },
-    { "preset": "openrouter-credits" },
-    { "preset": "glm" }
-  ]
+  "sources": [{ "preset": "deepseek" }, { "preset": "openrouter-credits" }, { "preset": "glm" }]
 }
