@@ -1,0 +1,14 @@
+{
+  "title": "按量付费",
+  "url": "https://example.com/api/balance",
+  "auth": {
+    "type": "bearer",
+    "provider": "myprovider",
+    "env": "MYPROVIDER_API_KEY"
+  },
+  "fields": {
+    "balance": "data.balance"
+  },
+  "balanceScale": 1,
+  "currency": "¥"
+}
