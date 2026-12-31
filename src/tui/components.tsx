@@ -104,7 +104,6 @@ export function QuotaPanel(props: { snapshot: Snapshot; theme: Theme }) {
       ) : (
         props.snapshot.sources.map((source) => <SourcePanel source={source} theme={props.theme} />)
       )}
-      <text fg={colors.muted}>{t("commandHint")}</text>
     </box>
   )
 }
